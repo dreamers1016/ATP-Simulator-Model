@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ATP Simulator — Cellular Energy in Real Time</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      background: #0a0a14;
+      color: #e0e0e0;
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+      padding: 16px;
+      gap: 12px;
+    }
+    h1 {
+      font-size: 1.4rem;
+      font-weight: 600;
+      color: #FFD700;
+      letter-spacing: 0.05em;
+    }
+    .subtitle {
+      font-size: 0.85rem;
+      color: #888;
+      margin-top: -8px;
+    }
+    .sim-container {
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+      justify-content: center;
+      align-items: stretch;
+      width: 100%;
+      max-width: 1100px;
+    }
+    #cellCanvas {
+      border: 1px solid #2a2a3a;
+      border-radius: 8px;
+      background: #050510;
+    }
+    #graphCanvas {
+      border: 1px solid #2a2a3a;
+      border-radius: 8px;
+      background: #050510;
+    }
+    .controls {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      padding: 12px 20px;
+      background: #111120;
+      border-radius: 8px;
+      border: 1px solid #2a2a3a;
+    }
+    .controls button {
+      padding: 8px 16px;
+      border-radius: 6px;
+      border: 1px solid #3a3a5a;
+      background: #1a1a2e;
+      color: #e0e0e0;
+      cursor: pointer;
+      font-size: 0.9rem;
+      transition: all 0.15s;
+    }
+    .controls button:hover { background: #2a2a4e; }
+    .controls button.active { background: #2a2a6e; border-color: #5a5aaa; }
+    .controls button#starvationBtn {
+      border-color: #8B0000;
+      color: #ff8080;
+    }
+    .controls button#starvationBtn.active {
+      background: #4a0000;
+      border-color: #cc0000;
+    }
+    .controls label {
+      font-size: 0.85rem;
+      color: #aaa;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .controls input[type=range] {
+      width: 100px;
+      accent-color: #FFD700;
+    }
+    #infoPanel {
+      max-width: 700px;
+      width: 100%;
+      padding: 12px 16px;
+      background: #111120;
+      border-radius: 8px;
+      border: 1px solid #2a2a3a;
+      font-size: 0.85rem;
+      line-height: 1.5;
+      color: #bbb;
+      min-height: 60px;
+    }
+    #infoPanel strong { color: #FFD700; }
+    #stats {
+      font-size: 0.75rem;
+      color: #666;
+    }
+    .mode-tabs {
+      display: flex;
+      border: 1px solid #2a2a3a;
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    .mode-tab {
+      flex: 1;
+      padding: 9px 20px;
+      background: #111120;
+      border: none;
+      color: #888;
+      cursor: pointer;
+      font-size: 0.9rem;
+      font-family: inherit;
+    }
+    .mode-tab:first-child { border-right: 1px solid #2a2a3a; }
+    .mode-tab.active { background: #1a1a3e; color: #a0a0ff; }
+    .param-panel {
+      max-width: 700px;
+      width: 100%;
+      padding: 12px 16px;
+      background: #111120;
+      border-radius: 8px;
+      border: 1px solid #2a2a3a;
+    }
+    .param-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px 20px;
+    }
+    .param-item { display: flex; flex-direction: column; gap: 4px; }
+    .param-header { display: flex; justify-content: space-between; font-size: 0.78rem; color: #aaa; }
+    .param-header span:last-child { color: #FFD700; font-variant-numeric: tabular-nums; }
+    .param-item input[type=range] { width: 100%; accent-color: #4A90D9; }
+    .exp-card {
+      padding: 8px 12px; margin-bottom: 6px;
+      background: #0e0e20; border: 1px solid #2a2a3a; border-radius: 6px;
+      cursor: pointer; font-size: 0.85rem;
+    }
+    .exp-card:hover, .exp-card.active { border-color: #4444aa; background: #14143a; }
+    .exp-card-title { font-weight: 600; color: #e0e0e0; margin-bottom: 2px; }
+    .exp-card-desc { color: #888; font-size: 0.78rem; }
+  </style>
+</head>
+<body>
+  <h1>ATP Simulator</h1>
+  <p class="subtitle">Real-time cellular energy — watch ATP control enzyme activity</p>
+
+  <div class="mode-tabs">
+    <button class="mode-tab active" id="tabSandbox">🔬 Sandbox</button>
+    <button class="mode-tab" id="tabExperiment">⚗️ Experiments</button>
+  </div>
+
+  <div class="sim-container">
+    <canvas id="cellCanvas" width="640" height="480"></canvas>
+    <canvas id="graphCanvas" width="320" height="480"></canvas>
+  </div>
+
+  <div class="controls">
+    <button id="pauseBtn">⏸ Pause</button>
+    <button id="starvationBtn">⚡ Starvation Mode</button>
+    <button id="resetBtn">↺ Reset</button>
+    <label>
+      <input type="checkbox" id="labelsToggle" checked /> Labels
+    </label>
+    <label>
+      Speed: <input type="range" id="speedSlider" min="0.1" max="5" step="0.1" value="1" />
+      <span id="speedDisplay">1.0x</span>
+    </label>
+  </div>
+
+  <!-- Parameter panel (Sandbox mode) -->
+  <div id="paramPanel" class="param-panel">
+    <div class="param-grid">
+      <div class="param-item">
+        <div class="param-header"><span>Glucose</span><span id="glucoseVal">100%</span></div>
+        <input type="range" id="glucoseSlider" min="0" max="100" value="100" />
+      </div>
+      <div class="param-item">
+        <div class="param-header"><span>Oxygen</span><span id="oxygenVal">100%</span></div>
+        <input type="range" id="oxygenSlider" min="0" max="100" value="100" />
+      </div>
+      <div class="param-item">
+        <div class="param-header"><span>Enzyme Activity</span><span id="enzymeActVal">100%</span></div>
+        <input type="range" id="enzymeActSlider" min="0" max="100" value="100" />
+      </div>
+      <div class="param-item">
+        <div class="param-header"><span>ATP Demand</span><span id="demandVal">0/s</span></div>
+        <input type="range" id="demandSlider" min="0" max="20" value="0" />
+      </div>
+      <div class="param-item">
+        <div class="param-header"><span>Temperature</span><span id="tempVal">37°C</span></div>
+        <input type="range" id="tempSlider" min="20" max="45" value="37" />
+      </div>
+      <div class="param-item">
+        <div class="param-header"><span>pH</span><span id="phVal">7.4</span></div>
+        <input type="range" id="phSlider" min="60" max="80" value="74" />
+      </div>
+    </div>
+  </div>
+
+  <!-- Experiment panel (Experiment mode) -->
+  <div id="experimentPanel" class="param-panel" style="display:none">
+    <div id="experimentList"></div>
+    <div id="experimentNarrative" style="margin-top:8px;font-size:0.8rem;color:#aaa;min-height:30px"></div>
+  </div>
+
+  <div id="infoPanel">
+    <strong>Starting simulation...</strong> ATP particles (gold) are being produced by mitochondria and consumed by enzymes (teal hexagons).
+  </div>
+
+  <div id="stats"></div>
+
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
